@@ -152,6 +152,7 @@ EIA_FILTERS = {       # extra filters for each endpoint
 # ----- Load settings -----
 WINDOW_DAYS = 31  # download and save this many days at a time, to keep memory use small
 MAX_ATTEMPTS = 5  # tries per API request
+FULL_LOAD_START = "2022-01-01"  # load_type "full" always starts here (UTC), whatever cutoff_from is
 
 # ----- Locations -----
 CONFIG_LAKEHOUSE = "lh_config"
@@ -380,7 +381,7 @@ cutoff = datetime.fromisoformat(cutoff_from[:19])
 if load_type == "incremental":
     load_start = cutoff - timedelta(hours=buffer_hours)
 else:
-    load_start = cutoff
+    load_start = datetime.fromisoformat(FULL_LOAD_START)
 
 load_start = load_start.replace(hour=0, minute=0, second=0, microsecond=0)
 load_end = get_run_midnight(run_started)

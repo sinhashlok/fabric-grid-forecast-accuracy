@@ -66,10 +66,7 @@
                     "type": "string"
                   },
                   "load_type": {
-                    "value": {
-                      "value": "@item().load_type",
-                      "type": "Expression"
-                    },
+                    "value": "@item().load_type",
                     "type": "string"
                   },
                   "cutoff_from": {
@@ -94,7 +91,10 @@
                     "type": "string"
                   },
                   "buffer_hours": {
-                    "value": "@item().buffer_hours",
+                    "value": {
+                      "value": "@item().buffer_hours",
+                      "type": "Expression"
+                    },
                     "type": "int"
                   }
                 }

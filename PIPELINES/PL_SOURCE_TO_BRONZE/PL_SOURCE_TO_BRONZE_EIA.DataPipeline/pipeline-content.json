@@ -66,10 +66,7 @@
                     "type": "string"
                   },
                   "load_type": {
-                    "value": {
-                      "value": "@item().load_type",
-                      "type": "Expression"
-                    },
+                    "value": "@item().load_type",
                     "type": "string"
                   },
                   "cutoff_from": {
