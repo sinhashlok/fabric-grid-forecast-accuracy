@@ -172,7 +172,10 @@
               "value": "@variables('source_system')",
               "type": "Expression"
             },
-            "pipeline_start_time": "@utcNow()",
+            "pipeline_start_time": {
+              "value": "@utcNow()",
+              "type": "Expression"
+            },
             "master_run_id": {
               "value": "@pipeline().RunId",
               "type": "Expression"
@@ -360,8 +363,7 @@
           {
             "activity": "ETL Success Log",
             "dependencyConditions": [
-              "Succeeded",
-              "Skipped"
+              "Succeeded"
             ]
           }
         ]
@@ -504,7 +506,10 @@
               "value": "@variables('source_system')",
               "type": "Expression"
             },
-            "pipeline_start_time": "@utcNow()",
+            "pipeline_start_time": {
+              "value": "@utcNow()",
+              "type": "Expression"
+            },
             "master_run_id": {
               "value": "@pipeline().RunId",
               "type": "Expression"
@@ -993,7 +998,7 @@
           {
             "activity": "Bronze Failure Log",
             "dependencyConditions": [
-              "Failed"
+              "Succeeded"
             ]
           }
         ]
