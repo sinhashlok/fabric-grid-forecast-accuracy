@@ -66,7 +66,10 @@
                     "type": "string"
                   },
                   "load_type": {
-                    "value": "@item().load_type",
+                    "value": {
+                      "value": "@item().load_type",
+                      "type": "Expression"
+                    },
                     "type": "string"
                   },
                   "cutoff_from": {
@@ -106,7 +109,7 @@
                 "secureInput": false,
                 "secureOutput": false
               },
-              "name": "NB_EIA_BRONZE_TO_SILVER",
+              "name": "NB_BRONZE_TO_SILVER_EIA",
               "dependsOn": []
             },
             {
@@ -116,7 +119,7 @@
                 "storedProcedureParameters": {
                   "details": {
                     "value": {
-                      "value": "@activity('NB_EIA_BRONZE_TO_SILVER').output.result.exitValue",
+                      "value": "@activity('NB_BRONZE_TO_SILVER_EIA').output.result.exitValue",
                       "type": "Expression"
                     },
                     "type": "String"
@@ -145,7 +148,7 @@
                   },
                   "row_count": {
                     "value": {
-                      "value": "@json(activity('NB_EIA_BRONZE_TO_SILVER').output.result.exitValue).rows",
+                      "value": "@json(activity('NB_BRONZE_TO_SILVER_EIA').output.result.exitValue).rows",
                       "type": "Expression"
                     },
                     "type": "Int64"
@@ -163,7 +166,7 @@
                   },
                   "target_table": {
                     "value": {
-                      "value": "@json(activity('NB_EIA_BRONZE_TO_SILVER').output.result.exitValue).target_table",
+                      "value": "@json(activity('NB_BRONZE_TO_SILVER_EIA').output.result.exitValue).target_table",
                       "type": "Expression"
                     },
                     "type": "String"
@@ -199,7 +202,7 @@
               "name": "Log pipeline events",
               "dependsOn": [
                 {
-                  "activity": "NB_EIA_BRONZE_TO_SILVER",
+                  "activity": "NB_BRONZE_TO_SILVER_EIA",
                   "dependencyConditions": [
                     "Succeeded"
                   ]

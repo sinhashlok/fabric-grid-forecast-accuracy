@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "DataPipeline",
+    "displayName": "PL_BRONZE_TO_SILVER_OPENMETEO"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "31c83446-9af8-be8d-4464-ea92ceefc00c"
+  }
+}
