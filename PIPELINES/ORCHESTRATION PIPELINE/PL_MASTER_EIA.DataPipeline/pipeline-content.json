@@ -172,10 +172,7 @@
               "value": "@variables('source_system')",
               "type": "Expression"
             },
-            "pipeline_start_time": {
-              "value": "@variables('pipeline_start_time')",
-              "type": "Expression"
-            },
+            "pipeline_start_time": "@utcNow()",
             "master_run_id": {
               "value": "@pipeline().RunId",
               "type": "Expression"
@@ -264,7 +261,7 @@
         "typeProperties": {
           "parameters": {
             "subject": {
-              "value": "@concat('FAILED: eia bronze (', pipeline().Pipeline, ')')",
+              "value": "@concat('FAILED: eia bronze (', pipeline().PipelineName, ')')",
               "type": "Expression"
             },
             "body": {
@@ -361,9 +358,10 @@
         "name": "Lookup run summary",
         "dependsOn": [
           {
-            "activity": "Silver Success Log",
+            "activity": "ETL Success Log",
             "dependencyConditions": [
-              "Succeeded"
+              "Succeeded",
+              "Skipped"
             ]
           }
         ]
@@ -506,10 +504,7 @@
               "value": "@variables('source_system')",
               "type": "Expression"
             },
-            "pipeline_start_time": {
-              "value": "@variables('pipeline_start_time')",
-              "type": "Expression"
-            },
+            "pipeline_start_time": "@utcNow()",
             "master_run_id": {
               "value": "@pipeline().RunId",
               "type": "Expression"
@@ -533,7 +528,7 @@
         "name": "PL_BRONZE_TO_SILVER_EIA",
         "dependsOn": [
           {
-            "activity": "PL_SOURCE_TO_BRONZE_EIA",
+            "activity": "Silver Start Log",
             "dependencyConditions": [
               "Succeeded"
             ]
@@ -545,7 +540,7 @@
         "typeProperties": {
           "parameters": {
             "subject": {
-              "value": "@concat('FAILED: eia silver (', pipeline().Pipeline, ')')",
+              "value": "@concat('FAILED: eia silver (', pipeline().PipelineName, ')')",
               "type": "Expression"
             },
             "body": {
@@ -912,6 +907,261 @@
         "dependsOn": [
           {
             "activity": "Silver Success Log",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "SqlServerStoredProcedure",
+        "typeProperties": {
+          "storedProcedureName": "[log].[usp_log_pipeline_event]",
+          "storedProcedureParameters": {
+            "details": {
+              "value": null,
+              "type": "String"
+            },
+            "error_message": {
+              "value": "Bronze Layer has Failed",
+              "type": "String"
+            },
+            "layer": {
+              "value": null,
+              "type": "String"
+            },
+            "master_run_id": {
+              "value": {
+                "value": "@pipeline().RunId",
+                "type": "Expression"
+              },
+              "type": "String"
+            },
+            "pipeline_name": {
+              "value": {
+                "value": "@pipeline().PipelineName",
+                "type": "Expression"
+              },
+              "type": "String"
+            },
+            "row_count": {
+              "value": null,
+              "type": "Int64"
+            },
+            "source_system": {
+              "value": "eia",
+              "type": "String"
+            },
+            "status": {
+              "value": "FAILED",
+              "type": "String"
+            },
+            "target_table": {
+              "value": null,
+              "type": "String"
+            },
+            "trigger_type": {
+              "value": {
+                "value": "@pipeline().TriggerType",
+                "type": "Expression"
+              },
+              "type": "String"
+            }
+          }
+        },
+        "linkedService": {
+          "name": "WH_CONTROL",
+          "properties": {
+            "type": "DataWarehouse",
+            "typeProperties": {
+              "artifactId": "00f1f429-27bd-b241-4c83-93997e652867",
+              "endpoint": "alrpmseqkhaerglxj7hvnejzp4-dwxxkvy6lleupauzo3sa4ky6by.datawarehouse.fabric.microsoft.com",
+              "workspaceId": "00000000-0000-0000-0000-000000000000"
+            },
+            "annotations": []
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "ETL Bronze Failure Log",
+        "dependsOn": [
+          {
+            "activity": "Bronze Failure Log",
+            "dependencyConditions": [
+              "Failed"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "SqlServerStoredProcedure",
+        "typeProperties": {
+          "storedProcedureName": "[log].[usp_log_pipeline_event]",
+          "storedProcedureParameters": {
+            "details": {
+              "value": null,
+              "type": "String"
+            },
+            "error_message": {
+              "value": "Silver Layer has Failed",
+              "type": "String"
+            },
+            "layer": {
+              "value": null,
+              "type": "String"
+            },
+            "master_run_id": {
+              "value": {
+                "value": "@pipeline().RunId",
+                "type": "Expression"
+              },
+              "type": "String"
+            },
+            "pipeline_name": {
+              "value": {
+                "value": "@pipeline().PipelineName",
+                "type": "Expression"
+              },
+              "type": "String"
+            },
+            "row_count": {
+              "value": null,
+              "type": "Int64"
+            },
+            "source_system": {
+              "value": "eia",
+              "type": "String"
+            },
+            "status": {
+              "value": "FAILED",
+              "type": "String"
+            },
+            "target_table": {
+              "value": null,
+              "type": "String"
+            },
+            "trigger_type": {
+              "value": {
+                "value": "@pipeline().TriggerType",
+                "type": "Expression"
+              },
+              "type": "String"
+            }
+          }
+        },
+        "linkedService": {
+          "name": "WH_CONTROL",
+          "properties": {
+            "type": "DataWarehouse",
+            "typeProperties": {
+              "artifactId": "00f1f429-27bd-b241-4c83-93997e652867",
+              "endpoint": "alrpmseqkhaerglxj7hvnejzp4-dwxxkvy6lleupauzo3sa4ky6by.datawarehouse.fabric.microsoft.com",
+              "workspaceId": "00000000-0000-0000-0000-000000000000"
+            },
+            "annotations": []
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "ETL Silver Failure Log",
+        "dependsOn": [
+          {
+            "activity": "Silver Failure Log",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "SqlServerStoredProcedure",
+        "typeProperties": {
+          "storedProcedureName": "[log].[usp_log_pipeline_event]",
+          "storedProcedureParameters": {
+            "details": {
+              "value": null,
+              "type": "String"
+            },
+            "error_message": {
+              "value": null,
+              "type": "String"
+            },
+            "layer": {
+              "value": "silver",
+              "type": "String"
+            },
+            "master_run_id": {
+              "value": {
+                "value": "@pipeline().RunId",
+                "type": "Expression"
+              },
+              "type": "String"
+            },
+            "pipeline_name": {
+              "value": {
+                "value": "@pipeline().PipelineName",
+                "type": "Expression"
+              },
+              "type": "String"
+            },
+            "row_count": {
+              "value": null,
+              "type": "Int64"
+            },
+            "source_system": {
+              "value": "eia",
+              "type": "String"
+            },
+            "status": {
+              "value": "STARTED",
+              "type": "String"
+            },
+            "target_table": {
+              "value": null,
+              "type": "String"
+            },
+            "trigger_type": {
+              "value": {
+                "value": "@pipeline().TriggerType",
+                "type": "Expression"
+              },
+              "type": "String"
+            }
+          }
+        },
+        "linkedService": {
+          "name": "WH_CONTROL",
+          "properties": {
+            "type": "DataWarehouse",
+            "typeProperties": {
+              "artifactId": "00f1f429-27bd-b241-4c83-93997e652867",
+              "endpoint": "alrpmseqkhaerglxj7hvnejzp4-dwxxkvy6lleupauzo3sa4ky6by.datawarehouse.fabric.microsoft.com",
+              "workspaceId": "00000000-0000-0000-0000-000000000000"
+            },
+            "annotations": []
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Silver Start Log",
+        "dependsOn": [
+          {
+            "activity": "PL_SOURCE_TO_BRONZE_EIA",
             "dependencyConditions": [
               "Succeeded"
             ]
