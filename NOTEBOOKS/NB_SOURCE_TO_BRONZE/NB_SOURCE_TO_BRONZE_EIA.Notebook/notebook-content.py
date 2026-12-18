@@ -8,12 +8,12 @@
 # META   },
 # META   "dependencies": {
 # META     "lakehouse": {
-# META       "default_lakehouse": "a76360a4-0714-4ecb-b224-ecf7c98f3341",
+# META       "default_lakehouse": "6503345d-915f-4d13-b121-87704baa4bff",
 # META       "default_lakehouse_name": "LH_BRONZE",
 # META       "default_lakehouse_workspace_id": "5775af1d-5a1e-47c9-8299-76e40e2b1e0e",
 # META       "known_lakehouses": [
 # META         {
-# META           "id": "a76360a4-0714-4ecb-b224-ecf7c98f3341"
+# META           "id": "6503345d-915f-4d13-b121-87704baa4bff"
 # META         }
 # META       ]
 # META     }
@@ -155,7 +155,7 @@ MAX_ATTEMPTS = 5  # tries per API request
 FULL_LOAD_START = "2022-01-01"  # load_type "full" always starts here (UTC), whatever cutoff_from is
 
 # ----- Locations -----
-CONFIG_LAKEHOUSE = "lh_config"
+CONFIG_LAKEHOUSE = "LH_BRONZE"
 KEY_FILE = "Files/secrets/eia_key.txt"
 TARGET_TABLE = f"{target_lakehouse}.{target_schema}.{target_table}"
 
