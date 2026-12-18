@@ -182,7 +182,7 @@
         "name": "Silver Success Log",
         "dependsOn": [
           {
-            "activity": "PL_BRONZE_TO_SILVER_EIA",
+            "activity": "PL_BRONZE_TO_SILVER",
             "dependencyConditions": [
               "Succeeded"
             ]
@@ -193,22 +193,12 @@
         "type": "InvokePipeline",
         "typeProperties": {
           "parameters": {
-            "source_system": {
-              "value": "@variables('source_system')",
-              "type": "Expression"
-            },
-            "pipeline_start_time": {
-              "value": "@utcNow()",
-              "type": "Expression"
-            },
-            "master_run_id": {
-              "value": "@pipeline().RunId",
-              "type": "Expression"
-            }
+            "source_system": "openmeteo",
+            "pipeline_start_time": "2022-01-01 00:00:00.000000"
           },
           "waitOnCompletion": true,
           "workspaceId": "00000000-0000-0000-0000-000000000000",
-          "pipelineId": "98503af2-f091-955a-44f0-4609cee0842c",
+          "pipelineId": "b2e01f81-0362-bc60-42b0-e7d65c153383",
           "operationType": "InvokeFabricPipeline"
         },
         "externalReferences": {
@@ -221,7 +211,7 @@
           "secureInput": false,
           "secureOutput": false
         },
-        "name": "PL_SOURCE_TO_BRONZE_EIA",
+        "name": "PL_SOURCE_TO_BRONZE",
         "dependsOn": [
           {
             "activity": "Bronze Start Log",
@@ -275,7 +265,7 @@
               "type": "Expression"
             },
             "body": {
-              "value": "@concat('<p><b>Pipeline:</b> ', pipeline().PipelineName, '<br><b>Source:</b> ', variables('source_system'), '<br><b>Layer:</b> bronze<br><b>Run ID:</b> ', pipeline().RunId, '<br><b>Time (UTC):</b> ', utcNow(), '</p><p><b>Error:</b><br>', activity('PL_SOURCE_TO_BRONZE_EIA').error.message, '</p>')",
+              "value": "@concat('<p><b>Pipeline:</b> ', pipeline().PipelineName, '<br><b>Source:</b> ', variables('source_system'), '<br><b>Layer:</b> bronze<br><b>Run ID:</b> ', pipeline().RunId, '<br><b>Time (UTC):</b> ', utcNow(), '</p><p><b>Error:</b><br>', activity('PL_SOURCE_TO_BRONZE').error.message, '</p>')",
               "type": "Expression"
             },
             "to": {
@@ -298,10 +288,10 @@
           "secureInput": false,
           "secureOutput": false
         },
-        "name": "PL_SOURCE_TO_BRONZE_EIA_FAIL_EMAIL",
+        "name": "PL_SOURCE_TO_BRONZE_FAIL_EMAIL",
         "dependsOn": [
           {
-            "activity": "PL_SOURCE_TO_BRONZE_EIA",
+            "activity": "PL_SOURCE_TO_BRONZE",
             "dependencyConditions": [
               "Failed"
             ]
@@ -428,7 +418,7 @@
             },
             "error_message": {
               "value": {
-                "value": "@activity('PL_SOURCE_TO_BRONZE_EIA').error.message",
+                "value": "@activity('PL_SOURCE_TO_BRONZE').error.message",
                 "type": "Expression"
               },
               "type": "String"
@@ -501,7 +491,7 @@
         "name": "Bronze Failure Log",
         "dependsOn": [
           {
-            "activity": "PL_SOURCE_TO_BRONZE_EIA",
+            "activity": "PL_SOURCE_TO_BRONZE",
             "dependencyConditions": [
               "Failed"
             ]
@@ -512,22 +502,12 @@
         "type": "InvokePipeline",
         "typeProperties": {
           "parameters": {
-            "source_system": {
-              "value": "@variables('source_system')",
-              "type": "Expression"
-            },
-            "pipeline_start_time": {
-              "value": "@utcNow()",
-              "type": "Expression"
-            },
-            "master_run_id": {
-              "value": "@pipeline().RunId",
-              "type": "Expression"
-            }
+            "source_system": "openmeteo",
+            "pipeline_start_time": "2022-01-01 00:00:00.000000"
           },
           "waitOnCompletion": true,
           "workspaceId": "00000000-0000-0000-0000-000000000000",
-          "pipelineId": "7d4f6edc-bac9-993f-448b-2a789dbda354",
+          "pipelineId": "31c83446-9af8-be8d-4464-ea92ceefc00c",
           "operationType": "InvokeFabricPipeline"
         },
         "externalReferences": {
@@ -540,7 +520,7 @@
           "secureInput": false,
           "secureOutput": false
         },
-        "name": "PL_BRONZE_TO_SILVER_EIA",
+        "name": "PL_BRONZE_TO_SILVER",
         "dependsOn": [
           {
             "activity": "Silver Start Log",
@@ -559,7 +539,7 @@
               "type": "Expression"
             },
             "body": {
-              "value": "@concat('<p><b>Pipeline:</b> ', pipeline().PipelineName, '<br><b>Source:</b> ', variables('source_system'), '<br><b>Layer:</b> silver<br><b>Run ID:</b> ', pipeline().RunId, '<br><b>Time (UTC):</b> ', utcNow(), '</p><p><b>Error:</b><br>', activity('PL_BRONZE_TO_SILVER_EIA').error.message, '</p>')",
+              "value": "@concat('<p><b>Pipeline:</b> ', pipeline().PipelineName, '<br><b>Source:</b> ', variables('source_system'), '<br><b>Layer:</b> silver<br><b>Run ID:</b> ', pipeline().RunId, '<br><b>Time (UTC):</b> ', utcNow(), '</p><p><b>Error:</b><br>', activity('PL_BRONZE_TO_SILVER').error.message, '</p>')",
               "type": "Expression"
             },
             "to": {
@@ -582,10 +562,10 @@
           "secureInput": false,
           "secureOutput": false
         },
-        "name": "PL_BRONZE_TO_SILVER_EIA_AIL_EMAIL",
+        "name": "PL_BRONZE_TO_SILVER_FAIL_EMAIL",
         "dependsOn": [
           {
-            "activity": "PL_BRONZE_TO_SILVER_EIA",
+            "activity": "PL_BRONZE_TO_SILVER",
             "dependencyConditions": [
               "Failed"
             ]
@@ -603,7 +583,7 @@
             },
             "error_message": {
               "value": {
-                "value": "@activity('PL_BRONZE_TO_SILVER_EIA').error.message",
+                "value": "@activity('PL_BRONZE_TO_SILVER').error.message",
                 "type": "Expression"
               },
               "type": "String"
@@ -676,7 +656,7 @@
         "name": "Silver Failure Log",
         "dependsOn": [
           {
-            "activity": "PL_BRONZE_TO_SILVER_EIA",
+            "activity": "PL_BRONZE_TO_SILVER",
             "dependencyConditions": [
               "Failed"
             ]
@@ -764,7 +744,7 @@
         "name": "Bronze Success Log",
         "dependsOn": [
           {
-            "activity": "PL_SOURCE_TO_BRONZE_EIA",
+            "activity": "PL_SOURCE_TO_BRONZE",
             "dependencyConditions": [
               "Succeeded"
             ]
@@ -1216,7 +1196,7 @@
         "name": "Silver Start Log",
         "dependsOn": [
           {
-            "activity": "PL_SOURCE_TO_BRONZE_EIA",
+            "activity": "PL_SOURCE_TO_BRONZE",
             "dependencyConditions": [
               "Succeeded"
             ]
