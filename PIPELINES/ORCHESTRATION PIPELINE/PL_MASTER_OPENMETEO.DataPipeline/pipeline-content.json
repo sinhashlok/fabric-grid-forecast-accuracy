@@ -193,8 +193,15 @@
         "type": "InvokePipeline",
         "typeProperties": {
           "parameters": {
-            "source_system": "openmeteo",
-            "pipeline_start_time": "2022-01-01 00:00:00.000000"
+            "source_system": {
+              "value": "@variables('source_system')",
+              "type": "Expression"
+            },
+            "pipeline_start_time": "@utcNow",
+            "master_run_id": {
+              "value": "@pipeline().RunId",
+              "type": "Expression"
+            }
           },
           "waitOnCompletion": true,
           "workspaceId": "00000000-0000-0000-0000-000000000000",
@@ -502,8 +509,12 @@
         "type": "InvokePipeline",
         "typeProperties": {
           "parameters": {
-            "source_system": "openmeteo",
-            "pipeline_start_time": "2022-01-01 00:00:00.000000"
+            "source_system": {
+              "value": "@variables('source_system')",
+              "type": "Expression"
+            },
+            "pipeline_start_time": "@utcNow",
+            "master_run_id": "@pipeline().RunId"
           },
           "waitOnCompletion": true,
           "workspaceId": "00000000-0000-0000-0000-000000000000",
