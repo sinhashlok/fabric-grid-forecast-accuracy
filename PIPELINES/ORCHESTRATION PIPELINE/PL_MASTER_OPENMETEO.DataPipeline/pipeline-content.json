@@ -197,7 +197,7 @@
               "value": "@variables('source_system')",
               "type": "Expression"
             },
-            "pipeline_start_time": "@utcNow",
+            "pipeline_start_time": "@utcNow()",
             "master_run_id": {
               "value": "@pipeline().RunId",
               "type": "Expression"
@@ -513,8 +513,14 @@
               "value": "@variables('source_system')",
               "type": "Expression"
             },
-            "pipeline_start_time": "@utcNow",
-            "master_run_id": "@pipeline().RunId"
+            "pipeline_start_time": {
+              "value": "@utcNow()",
+              "type": "Expression"
+            },
+            "master_run_id": {
+              "value": "@pipeline().RunId",
+              "type": "Expression"
+            }
           },
           "waitOnCompletion": true,
           "workspaceId": "00000000-0000-0000-0000-000000000000",
