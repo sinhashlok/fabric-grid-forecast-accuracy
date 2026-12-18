@@ -14,7 +14,8 @@ CREATE TABLE [config].[tbl_silver] (
     [is_incremental]     BIT           NOT NULL,
     [load_type]          VARCHAR (20)  NOT NULL,
     [cutoff_from]        DATETIME2 (6) NOT NULL,
-    [is_active]          BIT           NOT NULL
+    [is_active]          BIT           NOT NULL,
+    [buffer_hours]       INT           NULL
 );
 
 

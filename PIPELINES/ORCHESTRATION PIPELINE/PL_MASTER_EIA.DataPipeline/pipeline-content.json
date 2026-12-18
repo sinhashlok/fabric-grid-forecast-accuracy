@@ -76,7 +76,7 @@
           "secureInput": false,
           "secureOutput": false
         },
-        "name": "Start Log",
+        "name": "Bronze Start Log",
         "dependsOn": []
       },
       {
@@ -93,7 +93,7 @@
               "type": "String"
             },
             "layer": {
-              "value": "bronze",
+              "value": "silver",
               "type": "String"
             },
             "master_run_id": {
@@ -154,7 +154,7 @@
           "secureInput": false,
           "secureOutput": false
         },
-        "name": "Success Log",
+        "name": "Silver Success Log",
         "dependsOn": [
           {
             "activity": "PL_BRONZE_TO_SILVER_EIA",
@@ -199,7 +199,7 @@
         "name": "PL_SOURCE_TO_BRONZE_EIA",
         "dependsOn": [
           {
-            "activity": "Start Log",
+            "activity": "Bronze Start Log",
             "dependencyConditions": [
               "Succeeded"
             ]
@@ -218,6 +218,12 @@
           },
           {
             "activity": "Set recipient_list",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          },
+          {
+            "activity": "ETL Start Log",
             "dependencyConditions": [
               "Succeeded"
             ]
@@ -355,7 +361,7 @@
         "name": "Lookup run summary",
         "dependsOn": [
           {
-            "activity": "Success Log",
+            "activity": "Silver Success Log",
             "dependencyConditions": [
               "Succeeded"
             ]
@@ -414,7 +420,10 @@
               "type": "String"
             },
             "error_message": {
-              "value": "@activity('PL_SOURCE_TO_BRONZE_EIA').error.message",
+              "value": {
+                "value": "@activity('PL_SOURCE_TO_BRONZE_EIA').error.message",
+                "type": "Expression"
+              },
               "type": "String"
             },
             "layer": {
@@ -479,7 +488,7 @@
           "secureInput": false,
           "secureOutput": false
         },
-        "name": "Failure Log Bronze",
+        "name": "Bronze Failure Log",
         "dependsOn": [
           {
             "activity": "PL_SOURCE_TO_BRONZE_EIA",
@@ -651,12 +660,260 @@
           "secureInput": false,
           "secureOutput": false
         },
-        "name": "Failure Log Silver",
+        "name": "Silver Failure Log",
         "dependsOn": [
           {
             "activity": "PL_BRONZE_TO_SILVER_EIA",
             "dependencyConditions": [
               "Failed"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "SqlServerStoredProcedure",
+        "typeProperties": {
+          "storedProcedureName": "[log].[usp_log_pipeline_event]",
+          "storedProcedureParameters": {
+            "details": {
+              "value": null,
+              "type": "String"
+            },
+            "error_message": {
+              "value": null,
+              "type": "String"
+            },
+            "layer": {
+              "value": "bronze",
+              "type": "String"
+            },
+            "master_run_id": {
+              "value": {
+                "value": "@pipeline().RunId",
+                "type": "Expression"
+              },
+              "type": "String"
+            },
+            "pipeline_name": {
+              "value": {
+                "value": "@pipeline().PipelineName",
+                "type": "Expression"
+              },
+              "type": "String"
+            },
+            "row_count": {
+              "value": null,
+              "type": "Int64"
+            },
+            "source_system": {
+              "value": "eia",
+              "type": "String"
+            },
+            "status": {
+              "value": "SUCCEEDED",
+              "type": "String"
+            },
+            "target_table": {
+              "value": null,
+              "type": "String"
+            },
+            "trigger_type": {
+              "value": {
+                "value": "@pipeline().TriggerType",
+                "type": "Expression"
+              },
+              "type": "String"
+            }
+          }
+        },
+        "linkedService": {
+          "name": "WH_CONTROL",
+          "properties": {
+            "type": "DataWarehouse",
+            "typeProperties": {
+              "artifactId": "00f1f429-27bd-b241-4c83-93997e652867",
+              "endpoint": "alrpmseqkhaerglxj7hvnejzp4-dwxxkvy6lleupauzo3sa4ky6by.datawarehouse.fabric.microsoft.com",
+              "workspaceId": "00000000-0000-0000-0000-000000000000"
+            },
+            "annotations": []
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Bronze Success Log",
+        "dependsOn": [
+          {
+            "activity": "PL_SOURCE_TO_BRONZE_EIA",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "SqlServerStoredProcedure",
+        "typeProperties": {
+          "storedProcedureName": "[log].[usp_log_pipeline_event]",
+          "storedProcedureParameters": {
+            "details": {
+              "value": null,
+              "type": "String"
+            },
+            "error_message": {
+              "value": null,
+              "type": "String"
+            },
+            "layer": {
+              "value": null,
+              "type": "String"
+            },
+            "master_run_id": {
+              "value": {
+                "value": "@pipeline().RunId",
+                "type": "Expression"
+              },
+              "type": "String"
+            },
+            "pipeline_name": {
+              "value": {
+                "value": "@pipeline().PipelineName",
+                "type": "Expression"
+              },
+              "type": "String"
+            },
+            "row_count": {
+              "value": null,
+              "type": "Int64"
+            },
+            "source_system": {
+              "value": "eia",
+              "type": "String"
+            },
+            "status": {
+              "value": "STARTED",
+              "type": "String"
+            },
+            "target_table": {
+              "value": null,
+              "type": "String"
+            },
+            "trigger_type": {
+              "value": {
+                "value": "@pipeline().TriggerType",
+                "type": "Expression"
+              },
+              "type": "String"
+            }
+          }
+        },
+        "linkedService": {
+          "name": "WH_CONTROL",
+          "properties": {
+            "type": "DataWarehouse",
+            "typeProperties": {
+              "artifactId": "00f1f429-27bd-b241-4c83-93997e652867",
+              "endpoint": "alrpmseqkhaerglxj7hvnejzp4-dwxxkvy6lleupauzo3sa4ky6by.datawarehouse.fabric.microsoft.com",
+              "workspaceId": "00000000-0000-0000-0000-000000000000"
+            },
+            "annotations": []
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "ETL Start Log",
+        "dependsOn": []
+      },
+      {
+        "type": "SqlServerStoredProcedure",
+        "typeProperties": {
+          "storedProcedureName": "[log].[usp_log_pipeline_event]",
+          "storedProcedureParameters": {
+            "details": {
+              "value": null,
+              "type": "String"
+            },
+            "error_message": {
+              "value": null,
+              "type": "String"
+            },
+            "layer": {
+              "value": null,
+              "type": "String"
+            },
+            "master_run_id": {
+              "value": {
+                "value": "@pipeline().RunId",
+                "type": "Expression"
+              },
+              "type": "String"
+            },
+            "pipeline_name": {
+              "value": {
+                "value": "@pipeline().PipelineName",
+                "type": "Expression"
+              },
+              "type": "String"
+            },
+            "row_count": {
+              "value": null,
+              "type": "Int64"
+            },
+            "source_system": {
+              "value": "eia",
+              "type": "String"
+            },
+            "status": {
+              "value": "SUCCEEDED",
+              "type": "String"
+            },
+            "target_table": {
+              "value": null,
+              "type": "String"
+            },
+            "trigger_type": {
+              "value": {
+                "value": "@pipeline().TriggerType",
+                "type": "Expression"
+              },
+              "type": "String"
+            }
+          }
+        },
+        "linkedService": {
+          "name": "WH_CONTROL",
+          "properties": {
+            "type": "DataWarehouse",
+            "typeProperties": {
+              "artifactId": "00f1f429-27bd-b241-4c83-93997e652867",
+              "endpoint": "alrpmseqkhaerglxj7hvnejzp4-dwxxkvy6lleupauzo3sa4ky6by.datawarehouse.fabric.microsoft.com",
+              "workspaceId": "00000000-0000-0000-0000-000000000000"
+            },
+            "annotations": []
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "ETL Success Log",
+        "dependsOn": [
+          {
+            "activity": "Silver Success Log",
+            "dependencyConditions": [
+              "Succeeded"
             ]
           }
         ]

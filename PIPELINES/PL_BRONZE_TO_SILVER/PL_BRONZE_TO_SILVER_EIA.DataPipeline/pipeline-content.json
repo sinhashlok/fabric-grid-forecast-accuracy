@@ -92,6 +92,10 @@
                       "type": "Expression"
                     },
                     "type": "string"
+                  },
+                  "buffer_hours": {
+                    "value": "@item().buffer_hours",
+                    "type": "int"
                   }
                 }
               },
@@ -122,7 +126,7 @@
                     "type": "String"
                   },
                   "layer": {
-                    "value": "bronze",
+                    "value": "silver",
                     "type": "String"
                   },
                   "master_run_id": {

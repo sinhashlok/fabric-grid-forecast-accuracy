@@ -92,6 +92,7 @@ target_table = "tbl_region"
 
 load_type = "incremental"            # "incremental" = MERGE new Bronze rows, "full" = rebuild Silver
 cutoff_from = "1900-01-01T00:00:00"  # incremental only: read Bronze rows loaded at or after this time (UTC)
+buffer_hours = 3  # incremental only: also re-read Bronze rows loaded this many hours before cutoff_from
 
 run_id = ""       # the pipeline passes the master run ID; blank means a manual run
 run_started = ""  # the pipeline passes its start time; blank means now. Bronze rows loaded after this wait for the next run
@@ -116,7 +117,7 @@ import sys
 import time
 import uuid
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from pyspark.sql import Window
 from pyspark.sql import functions as F
@@ -179,15 +180,18 @@ def spark_time(value):
 
 run_id = run_id or f"manual-{uuid.uuid4()}"
 window_end = parse_utc(run_started) if run_started else datetime.now(timezone.utc).replace(tzinfo=None)
-window_start = parse_utc(cutoff_from) if load_type == "incremental" else None
+cutoff = parse_utc(cutoff_from) if load_type == "incremental" else None
+window_start = cutoff - timedelta(hours=buffer_hours) if cutoff is not None else None
 
 # ----- Stop now if a parameter is wrong -----
 if load_type not in ("full", "incremental"):
     raise ValueError(f"load_type must be 'full' or 'incremental', but it is '{load_type}'")
 if not source_table.startswith("tbl_") or not target_table.startswith("tbl_"):
     raise ValueError(f"Table names must start with 'tbl_', but they are '{source_table}' and '{target_table}'")
-if window_start is not None and window_start >= window_end:
-    raise ValueError(f"cutoff_from ({window_start}) is not before the run start ({window_end}). Check cutoff_from in config.tbl_silver")
+if buffer_hours < 0:
+    raise ValueError(f"buffer_hours cannot be negative, but it is {buffer_hours}. Check config.tbl_silver")
+if cutoff is not None and cutoff >= window_end:
+    raise ValueError(f"cutoff_from ({cutoff}) is not before the run start ({window_end}). Check cutoff_from in config.tbl_silver")
 
 log.info("Run ID      : %s", run_id)
 log.info("Source      : %s", SOURCE_TABLE)
