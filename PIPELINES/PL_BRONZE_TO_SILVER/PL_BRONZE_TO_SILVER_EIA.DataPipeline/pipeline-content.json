@@ -1,0 +1,337 @@
+{
+  "properties": {
+    "activities": [
+      {
+        "type": "ForEach",
+        "typeProperties": {
+          "batchCount": 2,
+          "items": {
+            "value": "@activity('Get Silver Config').output.value",
+            "type": "Expression"
+          },
+          "activities": [
+            {
+              "type": "TridentNotebook",
+              "typeProperties": {
+                "notebookId": "0057fd6d-9eec-96af-4bb2-fa1daff21a21",
+                "workspaceId": "00000000-0000-0000-0000-000000000000",
+                "parameters": {
+                  "source_system": {
+                    "value": {
+                      "value": "@item().source_system",
+                      "type": "Expression"
+                    },
+                    "type": "string"
+                  },
+                  "source_lakehouse": {
+                    "value": {
+                      "value": "@item().source_lakehouse",
+                      "type": "Expression"
+                    },
+                    "type": "string"
+                  },
+                  "source_schema": {
+                    "value": {
+                      "value": "@item().source_schema",
+                      "type": "Expression"
+                    },
+                    "type": "string"
+                  },
+                  "source_table": {
+                    "value": {
+                      "value": "@item().source_table",
+                      "type": "Expression"
+                    },
+                    "type": "string"
+                  },
+                  "target_lakehouse": {
+                    "value": {
+                      "value": "@item().target_lakehouse",
+                      "type": "Expression"
+                    },
+                    "type": "string"
+                  },
+                  "target_schema": {
+                    "value": {
+                      "value": "@item().target_schema",
+                      "type": "Expression"
+                    },
+                    "type": "string"
+                  },
+                  "target_table": {
+                    "value": {
+                      "value": "@item().target_table",
+                      "type": "Expression"
+                    },
+                    "type": "string"
+                  },
+                  "load_type": {
+                    "value": {
+                      "value": "@item().load_type",
+                      "type": "Expression"
+                    },
+                    "type": "string"
+                  },
+                  "cutoff_from": {
+                    "value": {
+                      "value": "@item().cutoff_from",
+                      "type": "Expression"
+                    },
+                    "type": "string"
+                  },
+                  "run_id": {
+                    "value": {
+                      "value": "@pipeline().parameters.master_run_id",
+                      "type": "Expression"
+                    },
+                    "type": "string"
+                  },
+                  "run_started": {
+                    "value": {
+                      "value": "@pipeline().parameters.pipeline_start_time",
+                      "type": "Expression"
+                    },
+                    "type": "string"
+                  }
+                }
+              },
+              "policy": {
+                "timeout": "0.12:00:00",
+                "retry": 0,
+                "retryIntervalInSeconds": 30,
+                "secureInput": false,
+                "secureOutput": false
+              },
+              "name": "NB_EIA_BRONZE_TO_SILVER",
+              "dependsOn": []
+            },
+            {
+              "type": "SqlServerStoredProcedure",
+              "typeProperties": {
+                "storedProcedureName": "[log].[usp_log_pipeline_event]",
+                "storedProcedureParameters": {
+                  "details": {
+                    "value": {
+                      "value": "@activity('NB_EIA_BRONZE_TO_SILVER').output.result.exitValue",
+                      "type": "Expression"
+                    },
+                    "type": "String"
+                  },
+                  "error_message": {
+                    "value": null,
+                    "type": "String"
+                  },
+                  "layer": {
+                    "value": "bronze",
+                    "type": "String"
+                  },
+                  "master_run_id": {
+                    "value": {
+                      "value": "@pipeline().parameters.master_run_id",
+                      "type": "Expression"
+                    },
+                    "type": "String"
+                  },
+                  "pipeline_name": {
+                    "value": {
+                      "value": "@pipeline().PipelineName",
+                      "type": "Expression"
+                    },
+                    "type": "String"
+                  },
+                  "row_count": {
+                    "value": {
+                      "value": "@json(activity('NB_EIA_BRONZE_TO_SILVER').output.result.exitValue).rows",
+                      "type": "Expression"
+                    },
+                    "type": "Int64"
+                  },
+                  "source_system": {
+                    "value": {
+                      "value": "@item().source_system",
+                      "type": "Expression"
+                    },
+                    "type": "String"
+                  },
+                  "status": {
+                    "value": "SUCCEEDED",
+                    "type": "String"
+                  },
+                  "target_table": {
+                    "value": {
+                      "value": "@json(activity('NB_EIA_BRONZE_TO_SILVER').output.result.exitValue).target_table",
+                      "type": "Expression"
+                    },
+                    "type": "String"
+                  },
+                  "trigger_type": {
+                    "value": {
+                      "value": "@pipeline().TriggerType",
+                      "type": "Expression"
+                    },
+                    "type": "String"
+                  }
+                }
+              },
+              "linkedService": {
+                "name": "WH_CONTROL",
+                "properties": {
+                  "type": "DataWarehouse",
+                  "typeProperties": {
+                    "artifactId": "00f1f429-27bd-b241-4c83-93997e652867",
+                    "endpoint": "alrpmseqkhaerglxj7hvnejzp4-dwxxkvy6lleupauzo3sa4ky6by.datawarehouse.fabric.microsoft.com",
+                    "workspaceId": "00000000-0000-0000-0000-000000000000"
+                  },
+                  "annotations": []
+                }
+              },
+              "policy": {
+                "timeout": "0.12:00:00",
+                "retry": 2,
+                "retryIntervalInSeconds": 30,
+                "secureInput": false,
+                "secureOutput": false
+              },
+              "name": "Log pipeline events",
+              "dependsOn": [
+                {
+                  "activity": "NB_EIA_BRONZE_TO_SILVER",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "name": "ForEach Notebook",
+        "dependsOn": [
+          {
+            "activity": "Get Silver Config",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Lookup",
+        "typeProperties": {
+          "source": {
+            "type": "DataWarehouseSource",
+            "sqlReaderStoredProcedureName": "[config].[usp_get_silver_config]",
+            "storedProcedureParameters": {
+              "source_system": {
+                "type": "String",
+                "value": {
+                  "value": "@pipeline().parameters.source_system",
+                  "type": "Expression"
+                }
+              },
+              "target_table": {
+                "type": "String",
+                "value": null
+              }
+            },
+            "partitionOption": "None",
+            "queryTimeout": "02:00:00"
+          },
+          "datasetSettings": {
+            "type": "DataWarehouseTable",
+            "schema": [],
+            "linkedService": {
+              "name": "WH_CONTROL",
+              "properties": {
+                "type": "DataWarehouse",
+                "typeProperties": {
+                  "artifactId": "00f1f429-27bd-b241-4c83-93997e652867",
+                  "endpoint": "alrpmseqkhaerglxj7hvnejzp4-dwxxkvy6lleupauzo3sa4ky6by.datawarehouse.fabric.microsoft.com",
+                  "workspaceId": "00000000-0000-0000-0000-000000000000"
+                },
+                "annotations": []
+              }
+            },
+            "annotations": []
+          },
+          "firstRowOnly": false
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Get Silver Config",
+        "dependsOn": []
+      },
+      {
+        "type": "SqlServerStoredProcedure",
+        "typeProperties": {
+          "storedProcedureName": "[config].[usp_update_silver_cutoff]",
+          "storedProcedureParameters": {
+            "cutoff_from": {
+              "value": {
+                "value": "@pipeline().parameters.pipeline_start_time",
+                "type": "Expression"
+              },
+              "type": "String"
+            },
+            "source_system": {
+              "value": {
+                "value": "@pipeline().parameters.source_system",
+                "type": "Expression"
+              },
+              "type": "String"
+            },
+            "target_table": {
+              "value": null,
+              "type": "String"
+            }
+          }
+        },
+        "linkedService": {
+          "name": "WH_CONTROL",
+          "properties": {
+            "type": "DataWarehouse",
+            "typeProperties": {
+              "artifactId": "00f1f429-27bd-b241-4c83-93997e652867",
+              "endpoint": "alrpmseqkhaerglxj7hvnejzp4-dwxxkvy6lleupauzo3sa4ky6by.datawarehouse.fabric.microsoft.com",
+              "workspaceId": "00000000-0000-0000-0000-000000000000"
+            },
+            "annotations": []
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Update Silver Config Cutoff",
+        "dependsOn": [
+          {
+            "activity": "ForEach Notebook",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      }
+    ],
+    "parameters": {
+      "source_system": {
+        "type": "string",
+        "defaultValue": "eia"
+      },
+      "pipeline_start_time": {
+        "type": "string",
+        "defaultValue": "2022-01-01 00:00:00.000000"
+      },
+      "master_run_id": {
+        "type": "string"
+      }
+    }
+  }
+}
