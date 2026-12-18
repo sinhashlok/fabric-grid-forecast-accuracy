@@ -1,0 +1,421 @@
+{
+  "properties": {
+    "activities": [
+      {
+        "type": "SqlServerStoredProcedure",
+        "typeProperties": {
+          "storedProcedureName": "[log].[usp_log_pipeline_event]",
+          "storedProcedureParameters": {
+            "details": {
+              "value": null,
+              "type": "String"
+            },
+            "error_message": {
+              "value": null,
+              "type": "String"
+            },
+            "layer": {
+              "value": "bronze",
+              "type": "String"
+            },
+            "master_run_id": {
+              "value": {
+                "value": "@pipeline().RunId",
+                "type": "Expression"
+              },
+              "type": "String"
+            },
+            "pipeline_name": {
+              "value": {
+                "value": "@pipeline().PipelineName",
+                "type": "Expression"
+              },
+              "type": "String"
+            },
+            "row_count": {
+              "value": null,
+              "type": "Int64"
+            },
+            "source_system": {
+              "value": "eia",
+              "type": "String"
+            },
+            "status": {
+              "value": "STARTED",
+              "type": "String"
+            },
+            "target_table": {
+              "value": null,
+              "type": "String"
+            },
+            "trigger_type": {
+              "value": {
+                "value": "@pipeline().TriggerType",
+                "type": "Expression"
+              },
+              "type": "String"
+            }
+          }
+        },
+        "linkedService": {
+          "name": "WH_CONTROL",
+          "properties": {
+            "type": "DataWarehouse",
+            "typeProperties": {
+              "artifactId": "00f1f429-27bd-b241-4c83-93997e652867",
+              "endpoint": "alrpmseqkhaerglxj7hvnejzp4-dwxxkvy6lleupauzo3sa4ky6by.datawarehouse.fabric.microsoft.com",
+              "workspaceId": "00000000-0000-0000-0000-000000000000"
+            },
+            "annotations": []
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Start Log",
+        "dependsOn": []
+      },
+      {
+        "type": "SqlServerStoredProcedure",
+        "typeProperties": {
+          "storedProcedureName": "[log].[usp_log_pipeline_event]",
+          "storedProcedureParameters": {
+            "details": {
+              "value": null,
+              "type": "String"
+            },
+            "error_message": {
+              "value": null,
+              "type": "String"
+            },
+            "layer": {
+              "value": "bronze",
+              "type": "String"
+            },
+            "master_run_id": {
+              "value": {
+                "value": "@pipeline().RunId",
+                "type": "Expression"
+              },
+              "type": "String"
+            },
+            "pipeline_name": {
+              "value": {
+                "value": "@pipeline().PipelineName",
+                "type": "Expression"
+              },
+              "type": "String"
+            },
+            "row_count": {
+              "value": null,
+              "type": "Int64"
+            },
+            "source_system": {
+              "value": "eia",
+              "type": "String"
+            },
+            "status": {
+              "value": "SUCCEEDED",
+              "type": "String"
+            },
+            "target_table": {
+              "value": null,
+              "type": "String"
+            },
+            "trigger_type": {
+              "value": {
+                "value": "@pipeline().TriggerType",
+                "type": "Expression"
+              },
+              "type": "String"
+            }
+          }
+        },
+        "linkedService": {
+          "name": "WH_CONTROL",
+          "properties": {
+            "type": "DataWarehouse",
+            "typeProperties": {
+              "artifactId": "00f1f429-27bd-b241-4c83-93997e652867",
+              "endpoint": "alrpmseqkhaerglxj7hvnejzp4-dwxxkvy6lleupauzo3sa4ky6by.datawarehouse.fabric.microsoft.com",
+              "workspaceId": "00000000-0000-0000-0000-000000000000"
+            },
+            "annotations": []
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Success Log",
+        "dependsOn": [
+          {
+            "activity": "PL_SOURCE_TO_BRONZE_EIA",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "InvokePipeline",
+        "typeProperties": {
+          "parameters": {
+            "source_system": {
+              "value": "@variables('source_system')",
+              "type": "Expression"
+            },
+            "pipeline_start_time": {
+              "value": "@variables('pipeline_start_time')",
+              "type": "Expression"
+            },
+            "master_run_id": {
+              "value": "@pipeline().RunId",
+              "type": "Expression"
+            }
+          },
+          "waitOnCompletion": true,
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "pipelineId": "98503af2-f091-955a-44f0-4609cee0842c",
+          "operationType": "InvokeFabricPipeline"
+        },
+        "externalReferences": {
+          "connection": "5d743ee8-dbcc-4c69-ad98-175548af58f6"
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "PL_SOURCE_TO_BRONZE_EIA",
+        "dependsOn": [
+          {
+            "activity": "Start Log",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          },
+          {
+            "activity": "Set source_system",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          },
+          {
+            "activity": "Set pipeline_start_time",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          },
+          {
+            "activity": "Set recipient_list",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "SetVariable",
+        "typeProperties": {
+          "variableName": "source_system",
+          "value": "eia"
+        },
+        "policy": {
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Set source_system",
+        "dependsOn": []
+      },
+      {
+        "type": "SetVariable",
+        "typeProperties": {
+          "variableName": "pipeline_start_time",
+          "value": {
+            "value": "@utcNow()",
+            "type": "Expression"
+          }
+        },
+        "policy": {
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Set pipeline_start_time",
+        "dependsOn": []
+      },
+      {
+        "type": "InvokePipeline",
+        "typeProperties": {
+          "parameters": {
+            "subject": {
+              "value": "@concat('FAILED: eia bronze (', pipeline().Pipeline, ')')",
+              "type": "Expression"
+            },
+            "body": {
+              "value": "@concat('<p><b>Pipeline:</b> pl_source_to_bronze<br><b>Source:</b> eia<br><b>Layer:</b> bronze<br><b>Run ID:</b> ', pipeline().RunId, '<br><b>Time (UTC):</b> ', utcNow(), '</p><p><b>Error:</b><br>', activity('PL_SOURCE_TO_BRONZE_EIA').error.message, '</p>')",
+              "type": "Expression"
+            },
+            "to": {
+              "value": "@variables('recipient_list')",
+              "type": "Expression"
+            }
+          },
+          "waitOnCompletion": true,
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "pipelineId": "61c7a811-71a1-b583-4a9e-234f0d6b7ce4",
+          "operationType": "InvokeFabricPipeline"
+        },
+        "externalReferences": {
+          "connection": "5d743ee8-dbcc-4c69-ad98-175548af58f6"
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "PL_SOURCE_TO_BRONZE_EIA_FAIL_EMAUL",
+        "dependsOn": [
+          {
+            "activity": "PL_SOURCE_TO_BRONZE_EIA",
+            "dependencyConditions": [
+              "Failed"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "SetVariable",
+        "typeProperties": {
+          "variableName": "recipient_list",
+          "value": "shlokjp@gmail.com"
+        },
+        "policy": {
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Set recipient_list",
+        "dependsOn": []
+      },
+      {
+        "type": "Lookup",
+        "typeProperties": {
+          "source": {
+            "type": "DataWarehouseSource",
+            "sqlReaderStoredProcedureName": "[log].[usp_get_run_summary]",
+            "storedProcedureParameters": {
+              "master_run_id": {
+                "type": "String",
+                "value": {
+                  "value": "@pipeline().RunId",
+                  "type": "Expression"
+                }
+              }
+            },
+            "partitionOption": "None",
+            "queryTimeout": "02:00:00"
+          },
+          "datasetSettings": {
+            "type": "DataWarehouseTable",
+            "schema": [],
+            "linkedService": {
+              "name": "WH_CONTROL",
+              "properties": {
+                "type": "DataWarehouse",
+                "typeProperties": {
+                  "artifactId": "00f1f429-27bd-b241-4c83-93997e652867",
+                  "endpoint": "alrpmseqkhaerglxj7hvnejzp4-dwxxkvy6lleupauzo3sa4ky6by.datawarehouse.fabric.microsoft.com",
+                  "workspaceId": "00000000-0000-0000-0000-000000000000"
+                },
+                "annotations": []
+              }
+            },
+            "annotations": []
+          },
+          "firstRowOnly": true
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Lookup run summary",
+        "dependsOn": [
+          {
+            "activity": "PL_SOURCE_TO_BRONZE_EIA",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "InvokePipeline",
+        "typeProperties": {
+          "parameters": {
+            "subject": {
+              "value": "@activity('Lookup run summary').output.firstRow.subject",
+              "type": "Expression"
+            },
+            "body": {
+              "value": "@activity('Lookup run summary').output.firstRow.html_body",
+              "type": "Expression"
+            },
+            "to": {
+              "value": "@variables('recipient_list')",
+              "type": "Expression"
+            }
+          },
+          "waitOnCompletion": true,
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "pipelineId": "61c7a811-71a1-b583-4a9e-234f0d6b7ce4",
+          "operationType": "InvokeFabricPipeline"
+        },
+        "externalReferences": {
+          "connection": "5d743ee8-dbcc-4c69-ad98-175548af58f6"
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "PL_UTIL_SEND_EMAIL - Overall Emal",
+        "dependsOn": [
+          {
+            "activity": "Lookup run summary",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      }
+    ],
+    "variables": {
+      "source_system": {
+        "type": "String",
+        "defaultValue": "eia"
+      },
+      "pipeline_start_time": {
+        "type": "String"
+      },
+      "recipient_list": {
+        "type": "String"
+      }
+    }
+  }
+}

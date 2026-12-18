@@ -1,0 +1,43 @@
+{
+  "properties": {
+    "activities": [
+      {
+        "name": "Office365Email1",
+        "type": "Office365Email",
+        "dependsOn": [],
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "to": {
+            "value": "@pipeline().parameters.to",
+            "type": "Expression"
+          },
+          "subject": {
+            "value": "@pipeline().parameters.subject",
+            "type": "Expression"
+          },
+          "body": "<p>@{pipeline().parameters.body}</p>"
+        },
+        "externalReferences": {
+          "connection": "f1dae607-1e09-4d09-a1ff-86855763fb25"
+        }
+      }
+    ],
+    "parameters": {
+      "subject": {
+        "type": "string"
+      },
+      "body": {
+        "type": "string"
+      },
+      "to": {
+        "type": "string"
+      }
+    }
+  }
+}

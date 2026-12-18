@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "DataPipeline",
+    "displayName": "PL_UTIL_SEND_EMAIL"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "61c7a811-71a1-b583-4a9e-234f0d6b7ce4"
+  }
+}
