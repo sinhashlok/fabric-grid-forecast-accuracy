@@ -26,7 +26,7 @@
 # 
 # Downloads hourly weather for cities in the 7 grid regions and **appends** it to a Bronze table as raw JSON.
 # 
-# | | |
+# | Item | Detail |
 # |---|---|
 # | **Run by** | The weather Bronze pipeline, once per active `openmeteo` row in `WH_CONTROL.config.tbl_bronze` |
 # | **Reads** | The Open-Meteo API. No API key needed |
@@ -37,7 +37,9 @@
 # | `archive` | The weather that **happened** | Are demand forecasts worse on very hot or cold days? |
 # | `previous-runs` | The weather that was **predicted 24 hours before** | Was demand wrong because the weather forecast was wrong? |
 # 
-# **How it works:** load everything from `cutoff_from` (minus the buffer) up to midnight UTC of the day the pipeline started, 31 days at a time, all cities in one request.
+# **How it works:** it loads from a start date up to **midnight UTC of the day the pipeline started** (that midnight is not included), in windows of **up to 31 days**, all cities in one request.
+# - `incremental`: the start is `cutoff_from` minus `buffer_hours`, rounded down to midnight.
+# - `full`: the start is always `FULL_LOAD_START` (2022-01-01), whatever `cutoff_from` is.
 # 
 # **This notebook never changes `cutoff_from`.** The stored procedure `config.usp_update_bronze_cutoff` moves it forward, but only when every table in the pipeline succeeded.
 # 
@@ -59,10 +61,19 @@
 # | `Expected ... locations` or `Expected ... hours` | The answer is incomplete, so nothing from that window was saved | Re-run. If it repeats, open the same request in a browser |
 # | `too far from` | The answer is for a different place than we asked for | Check the coordinates in `LOCATIONS` |
 # | `Missing key value` | `primary_key_columns` names a column that isn't in the record | It must be `location_code,time` |
+# | `This notebook only loads 'openmeteo'` | The config row has the wrong `source_system` | Fix `source_system` in `config.tbl_bronze` |
+# | `Unknown source_api` | Not `archive` or `previous-runs` | Fix `source_api` in the config row |
+# | `load_type must be` | Typo in config | Set it to `full` or `incremental` |
+# | `buffer_hours cannot be negative` | Bad config value | Use 0 or more |
+# | `Table names must start with 'tbl_'` | Bad `target_table` in config | Fix it in `config.tbl_bronze` |
+# | `same location_code` | Two rows in `LOCATIONS` share a code | Make each code unique in Step 3 |
+# | Warning `Table ... doesn't exist yet` | Normal on the first load. Otherwise the config name and the lakehouse table name differ | Check `target_table` against the lakehouse |
 # 
 # **A warning about empty hours is not a failure.** Open-Meteo has no forecast for 30 Dec 2023 to 19 Jan 2024, and no forecast of humidity, wind or sun before that. Those values stay empty.
 # 
 # **3. Re-run the pipeline. This is always safe.** A failed run does not move `cutoff_from`, so the next run loads the same dates again. Windows that were already saved get loaded twice, which is expected: Silver keeps only the latest copy of each `id`.
+# 
+# **After a `full` load:** `full` never moves `cutoff_from` and does not switch itself off. Set `load_type` back to `incremental` after one good run, or every run reloads all history into Bronze.
 # 
 # **Reload older dates:** move `cutoff_from` back in the `WH_CONTROL` warehouse, then run the pipeline:
 # ```sql

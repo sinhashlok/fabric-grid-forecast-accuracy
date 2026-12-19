@@ -26,15 +26,17 @@
 # 
 # Downloads hourly US electricity data from the EIA API and **appends** it to a Bronze table as raw JSON.
 # 
-# | | |
+# | Item | Detail |
 # |---|---|
-# | **Run by** | Pipeline `pl_source_to_bronze`, once per active row in `wh_config.config.tbl_bronze` |
-# | **Reads** | EIA API and the API key file in `lh_config` |
+# | **Run by** | Pipeline `PL_SOURCE_TO_BRONZE_EIA`, once per active row in `WH_CONTROL.config.tbl_bronze` |
+# | **Reads** | EIA API, and the API key file `Files/secrets/eia_key.txt` in `LH_BRONZE` |
 # | **Writes** | The Bronze table, for example `lh_bronze.eia.tbl_region` |
 # 
-# **How it works:** load everything from `cutoff_from` (minus the buffer) up to midnight UTC of the day the pipeline started, 31 days at a time.
+# **How it works:** it loads from a start date up to **midnight UTC of the day the pipeline started** (that midnight is not included), in windows of **up to 31 days**.
+# - `incremental`: the start is `cutoff_from` minus `buffer_hours`, rounded down to midnight.
+# - `full`: the start is always `FULL_LOAD_START` (2022-01-01), whatever `cutoff_from` is.
 # 
-# **This notebook never changes `cutoff_from`.** The stored procedure `config.usp_update_cutoff` moves it forward, but only when every source in the pipeline succeeded.
+# **This notebook never changes `cutoff_from`.** The stored procedure `config.usp_update_bronze_cutoff` moves it forward, but only when every table in the pipeline succeeded.
 # 
 # ---
 # ## 🚨 It failed. What do I do?
@@ -45,18 +47,26 @@
 # 
 # | Message contains | Meaning | Fix |
 # |---|---|---|
-# | `HTTP 403` | API key is wrong or inactive | Replace the key in `lh_config/Files/secrets/eia_key.txt` |
+# | `HTTP 403` | API key is wrong or inactive | Replace the key in `LH_BRONZE/Files/secrets/eia_key.txt` |
 # | `HTTP 429` | Too many requests | Wait an hour, then re-run |
 # | `HTTP 500`, `502`, `503`, `504` | EIA is having problems | Wait, then re-run. Nothing to fix on our side |
 # | `HTTP 400` or `404` | EIA rejected the request | Check `source_api` and `primary_key_columns` in the config table |
 # | `ConnectTimeout`, `ReadTimeout`, `ConnectionError` | Could not reach EIA | Re-run. If it repeats, check whether eia.gov opens in a browser |
 # | `returned no rows` | EIA has no data for that region and window | Check the region on eia.gov. If it is an outage, re-run later |
 # | `Missing key value` | EIA sent a record without one of the key columns | Check `primary_key_columns` against the record in the message |
-# | `Cannot read the API key` | Setup problem | Check that the key file exists in `lh_config` |
+# | `Cannot read the API key` | Setup problem | Check that the key file exists in `LH_BRONZE` |
+# | `This notebook only loads 'eia'` | The config row has the wrong `source_system` | Fix `source_system` in `config.tbl_bronze` |
+# | `Unknown source_api` | The endpoint isn't in `EIA_FILTERS` | Fix `source_api` in the config row, or add the endpoint in Step 3 |
+# | `load_type must be` | Typo in config | Set it to `full` or `incremental` |
+# | `buffer_hours cannot be negative` | Bad config value | Use 0 or more |
+# | `Table names must start with 'tbl_'` | Bad `target_table` in config | Fix it in `config.tbl_bronze` |
+# | Warning `Table ... doesn't exist yet` | Normal on the first load. Otherwise the config name and the lakehouse table name differ | Check `target_table` against the lakehouse |
 # 
 # **3. Re-run the pipeline. This is always safe.** A failed run does not move `cutoff_from`, so the next run loads the same dates again. Windows that were already saved get loaded twice, which is expected: Silver keeps only the latest copy of each `id`.
 # 
-# **Reload older dates:** move `cutoff_from` back in the `wh_config` warehouse, then run the pipeline:
+# **After a `full` load:** `full` never moves `cutoff_from` and does not switch itself off. Set `load_type` back to `incremental` after one good run, or every run reloads all history into Bronze.
+# 
+# **Reload older dates:** move `cutoff_from` back in the `WH_CONTROL` warehouse, then run the pipeline:
 # ```sql
 # UPDATE config.tbl_bronze SET cutoff_from = '2026-11-01' WHERE config_id = 1
 # ```
@@ -81,7 +91,7 @@ target_lakehouse = "lh_bronze"
 target_schema = "eia"
 target_table = "tbl_region"         # every Bronze table is named tbl_<name>
 
-load_type = "incremental"            # "incremental" = from cutoff_from minus the buffer, "full" = from cutoff_from
+load_type = "incremental"            # "incremental" = from cutoff_from minus the buffer, "full" = from FULL_LOAD_START (Step 3)
 cutoff_from = "2022-01-01T00:00:00"  # loaded up to here so far (UTC)
 buffer_hours = 168                   # incremental only: how far back to re-load, to pick up EIA's corrections
 
@@ -202,7 +212,7 @@ except Exception:
 
 # ## Step 4: Read the API key
 # 
-# Read from `lh_config` by name, so it doesn't matter which lakehouse is attached to this notebook. The key itself is **never** printed.
+# Read from `LH_BRONZE` by name, so it doesn't matter which lakehouse is attached to this notebook. The key itself is **never** printed.
 
 # CELL ********************
 
@@ -357,7 +367,7 @@ def save_to_bronze(records):
 # | `load_type` | Starts from |
 # |---|---|
 # | `incremental` | `cutoff_from` minus `buffer_hours` |
-# | `full` | `cutoff_from` |
+# | `full` | `FULL_LOAD_START` (2022-01-01), ignoring `cutoff_from` |
 # 
 # It always loads **everything** up to midnight UTC of the day the run started, so only complete days are loaded.
 # 
@@ -453,7 +463,7 @@ log.info("LOAD FINISHED: %d rows in %d window(s)", total_rows, len(windows))
 
 # ## Step 9: Check the result
 # 
-# Rows this run added to Bronze, per day. Every day should have the same count; 7 regions × 24 hours × 4 types = 672 for `region-data`.
+# Rows this run added to Bronze, per day. For `region-data` a complete day is 7 regions × 24 hours × 4 types = 672. A day with fewer rows is usually EIA publishing late (the 7-day buffer reloads it on the next run). `fuel-type-data` has no fixed count, because the number of fuel types varies by region.
 
 # CELL ********************
 
@@ -476,7 +486,7 @@ display(
 
 # ## Step 10: Return a summary to the pipeline
 # 
-# The pipeline reads this as `@activity('<notebook activity name>').output.result.exitValue` and logs it in `wh_config.log.tbl_pipeline_run`, for the end-of-run email.
+# The pipeline reads this as `@activity('<notebook activity name>').output.result.exitValue` and logs it in `WH_CONTROL.log.tbl_pipeline_run`, for the end-of-run email.
 # 
 # ⚠️ This must stay the **last cell**. `exit()` stops the notebook, so nothing after it runs.
 

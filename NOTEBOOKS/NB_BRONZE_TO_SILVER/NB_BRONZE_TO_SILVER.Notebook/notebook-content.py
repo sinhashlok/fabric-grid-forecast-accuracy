@@ -29,9 +29,9 @@
 # 
 # Turns raw JSON in a Bronze table into a clean, typed Silver table, with **one row per primary key** (the latest version).
 # 
-# | | |
+# | Item | Detail |
 # |---|---|
-# | **Run by** | Pipeline `PL_BRONZE_TO_SILVER`, once per Silver table returned by `config.usp_get_silver_config` |
+# | **Run by** | Pipelines `PL_BRONZE_TO_SILVER_EIA` and `PL_BRONZE_TO_SILVER_OPENMETEO`, once per Silver table returned by `config.usp_get_silver_config` |
 # | **Reads** | Column settings from `WH_CONTROL.config.tbl_silver`, and the Bronze table, for example `lh_bronze.eia.tbl_region` |
 # | **Writes** | The Silver table, for example `lh_silver.eia.tbl_region` |
 # 
@@ -39,7 +39,7 @@
 # 
 # | `load_type` | Bronze rows read | Written to Silver |
 # |---|---|---|
-# | `incremental` | incremental column ≥ `cutoff_from` **and** < pipeline start time | **MERGE**: new keys inserted, existing keys updated only if the Bronze row is newer |
+# | `incremental` | incremental column ≥ `cutoff_from` minus `buffer_hours` (3) **and** < pipeline start time | **MERGE**: new keys inserted, existing keys updated only if the Bronze row is newer |
 # | `full` | all rows < pipeline start time | **Overwrite**: Silver is rebuilt from scratch |
 # 
 # The incremental column is the config row with `is_incremental = 1` (for Bronze sources: `ingestion_timestamp`). Bronze holds several copies of the same key (the daily 7-day buffer reloads them), so only the newest copy of each key is kept.
@@ -56,12 +56,16 @@
 # | Message contains | Meaning | Fix |
 # |---|---|---|
 # | `No active column rows` | Config has no columns for this table | Check `config.tbl_silver` for this target table, and `is_active = 1` |
-# | `primary key` / `is_incremental` / `datatype` | A config row is wrong | Fix the row in `config.tbl_silver` (see `05_wh_config_seed_silver.sql`) |
+# | `primary key` / `is_incremental` / `datatype` | A config row is wrong | Fix the row in `config.tbl_silver` (see `05_wh_config_seed_silver.sql` for EIA, `09_wh_config_seed_silver_openmeteo.sql` for weather) |
 # | `synapsesql` / `Cannot read the config` | Can't reach the config warehouse | Check `CONFIG_WAREHOUSE` in Step 3 and that you can open the warehouse |
 # | `not found in any Bronze row` | The JSON key in config doesn't exist in Bronze | Check the spelling of `source_column_name` (it is case-sensitive) |
 # | `could not be converted` | Bronze has a value that doesn't fit the Silver type, for example `abc` in a decimal column | Look at the example value. Change `target_datatype`, or fix the source |
 # | `empty primary key` | Bronze rows with no value in a key column | Look at the example. Check `is_primary_key` in config |
 # | `don't match the config` | Silver table columns differ from config (a column was added or renamed) | Set `load_type = 'full'` for this table, run, then set it back to `'incremental'` |
+# | `cutoff_from (...) is not before the run start` | `cutoff_from` in config is in the future, or the run start time is wrong | Check `cutoff_from` in `config.tbl_silver` and the `pipeline_start_time` the master passes |
+# | `has no rows, so a full load would empty` | The Bronze table is empty. Nothing was changed | Run the Bronze pipeline first, then re-run |
+# | `has no column(s)` ... `no raw_json` | `source_table` in config isn't a Bronze table | Fix `source_table` in `config.tbl_silver` |
+# | `load_type must be` / `Table names must start with 'tbl_'` / `buffer_hours cannot be negative` | Bad value in config | Fix the row in `config.tbl_silver` |
 # | `duplicate primary keys` | Silver has the same key twice. Should never happen | Set `load_type = 'full'` to rebuild the table |
 # 
 # **3. Re-run the pipeline. This is always safe.** A failed run doesn't move `cutoff_from`, so the next run reads the same Bronze rows again. MERGE only updates a row when the Bronze copy is newer, so reading a row twice changes nothing.
@@ -94,7 +98,7 @@ target_schema = "eia"
 target_table = "tbl_region"
 
 load_type = "incremental"            # "incremental" = MERGE new Bronze rows, "full" = rebuild Silver
-cutoff_from = "1900-01-01T00:00:00"  # incremental only: read Bronze rows loaded at or after this time (UTC)
+cutoff_from = "1900-01-01T00:00:00"  # incremental only: read Bronze rows loaded at or after this time minus buffer_hours (UTC)
 buffer_hours = 3  # incremental only: also re-read Bronze rows loaded this many hours before cutoff_from
 
 run_id = ""       # the pipeline passes the master run ID; blank means a manual run
