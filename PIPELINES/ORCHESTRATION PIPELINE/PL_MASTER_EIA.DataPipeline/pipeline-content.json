@@ -312,14 +312,24 @@
         "type": "SetVariable",
         "typeProperties": {
           "variableName": "recipient_list",
-          "value": "shlokjp@gmail.com"
+          "value": {
+            "value": "@activity('Lookup recipients').output.firstRow.recipient_list",
+            "type": "Expression"
+          }
         },
         "policy": {
           "secureInput": false,
           "secureOutput": false
         },
         "name": "Set recipient_list",
-        "dependsOn": []
+        "dependsOn": [
+          {
+            "activity": "Lookup recipients",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
       },
       {
         "type": "Lookup",
@@ -1222,6 +1232,44 @@
             ]
           }
         ]
+      },
+      {
+        "type": "Lookup",
+        "typeProperties": {
+          "source": {
+            "type": "DataWarehouseSource",
+            "sqlReaderStoredProcedureName": "[config].[usp_get_email_recipients]",
+            "partitionOption": "None",
+            "queryTimeout": "02:00:00"
+          },
+          "datasetSettings": {
+            "type": "DataWarehouseTable",
+            "schema": [],
+            "linkedService": {
+              "name": "WH_CONTROL",
+              "properties": {
+                "type": "DataWarehouse",
+                "typeProperties": {
+                  "artifactId": "00f1f429-27bd-b241-4c83-93997e652867",
+                  "endpoint": "alrpmseqkhaerglxj7hvnejzp4-dwxxkvy6lleupauzo3sa4ky6by.datawarehouse.fabric.microsoft.com",
+                  "workspaceId": "00000000-0000-0000-0000-000000000000"
+                },
+                "annotations": []
+              }
+            },
+            "annotations": []
+          },
+          "firstRowOnly": true
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Lookup recipients",
+        "dependsOn": []
       }
     ],
     "variables": {

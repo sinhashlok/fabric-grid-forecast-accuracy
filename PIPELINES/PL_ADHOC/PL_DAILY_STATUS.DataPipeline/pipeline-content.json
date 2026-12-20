@@ -1,0 +1,145 @@
+{
+  "properties": {
+    "activities": [
+      {
+        "type": "Lookup",
+        "typeProperties": {
+          "source": {
+            "type": "DataWarehouseSource",
+            "sqlReaderStoredProcedureName": "[config].[usp_get_email_recipients]",
+            "partitionOption": "None",
+            "queryTimeout": "02:00:00"
+          },
+          "datasetSettings": {
+            "type": "DataWarehouseTable",
+            "schema": [],
+            "linkedService": {
+              "name": "WH_CONTROL",
+              "properties": {
+                "type": "DataWarehouse",
+                "typeProperties": {
+                  "artifactId": "00f1f429-27bd-b241-4c83-93997e652867",
+                  "endpoint": "alrpmseqkhaerglxj7hvnejzp4-dwxxkvy6lleupauzo3sa4ky6by.datawarehouse.fabric.microsoft.com",
+                  "workspaceId": "00000000-0000-0000-0000-000000000000"
+                },
+                "annotations": []
+              }
+            },
+            "annotations": []
+          },
+          "firstRowOnly": true
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Lookup recipients",
+        "dependsOn": []
+      },
+      {
+        "type": "Lookup",
+        "typeProperties": {
+          "source": {
+            "type": "DataWarehouseSource",
+            "sqlReaderStoredProcedureName": "[log].[usp_get_daily_status]",
+            "storedProcedureParameters": {
+              "report_date": {
+                "type": "String",
+                "value": {
+                  "value": "@if(empty(pipeline().parameters.report_date), utcNow('yyyy-MM-dd'), pipeline().parameters.report_date)",
+                  "type": "Expression"
+                }
+              }
+            },
+            "partitionOption": "None",
+            "queryTimeout": "02:00:00"
+          },
+          "datasetSettings": {
+            "type": "DataWarehouseTable",
+            "schema": [],
+            "linkedService": {
+              "name": "WH_CONTROL",
+              "properties": {
+                "type": "DataWarehouse",
+                "typeProperties": {
+                  "artifactId": "00f1f429-27bd-b241-4c83-93997e652867",
+                  "endpoint": "alrpmseqkhaerglxj7hvnejzp4-dwxxkvy6lleupauzo3sa4ky6by.datawarehouse.fabric.microsoft.com",
+                  "workspaceId": "00000000-0000-0000-0000-000000000000"
+                },
+                "annotations": []
+              }
+            },
+            "annotations": []
+          },
+          "firstRowOnly": true
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Lookup daily status",
+        "dependsOn": []
+      },
+      {
+        "type": "InvokePipeline",
+        "typeProperties": {
+          "parameters": {
+            "subject": {
+              "value": "@activity('Lookup daily status').output.firstRow.subject",
+              "type": "Expression"
+            },
+            "body": {
+              "value": "@activity('Lookup daily status').output.firstRow.html_body",
+              "type": "Expression"
+            },
+            "to": {
+              "value": "@activity('Lookup recipients').output.firstRow.recipient_list",
+              "type": "Expression"
+            }
+          },
+          "waitOnCompletion": true,
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "pipelineId": "61c7a811-71a1-b583-4a9e-234f0d6b7ce4",
+          "operationType": "InvokeFabricPipeline"
+        },
+        "externalReferences": {
+          "connection": "5d743ee8-dbcc-4c69-ad98-175548af58f6"
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Send daily status email",
+        "dependsOn": [
+          {
+            "activity": "Lookup recipients",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          },
+          {
+            "activity": "Lookup daily status",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      }
+    ],
+    "parameters": {
+      "report_date": {
+        "type": "string"
+      }
+    },
+    "concurrency": 1
+  }
+}
