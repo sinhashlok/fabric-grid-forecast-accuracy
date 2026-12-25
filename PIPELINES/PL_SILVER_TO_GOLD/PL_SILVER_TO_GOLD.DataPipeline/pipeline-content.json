@@ -1,0 +1,154 @@
+{
+  "properties": {
+    "activities": [
+      {
+        "type": "TridentNotebook",
+        "typeProperties": {
+          "notebookId": "e8f9d3c8-da04-4423-80d8-d5cf576df25b",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "run_id": {
+              "value": {
+                "value": "@pipeline().parameters.master_run_id",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "run_started": {
+              "value": {
+                "value": "@pipeline().parameters.pipeline_start_time",
+                "type": "Expression"
+              },
+              "type": "string"
+            }
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "NB_SILVER_TO_GOLD",
+        "dependsOn": []
+      },
+      {
+        "type": "ForEach",
+        "typeProperties": {
+          "batchCount": 2,
+          "items": {
+            "value": "@json(activity('NB_SILVER_TO_GOLD').output.result.exitValue).tables",
+            "type": "Expression"
+          },
+          "activities": [
+            {
+              "type": "SqlServerStoredProcedure",
+              "typeProperties": {
+                "storedProcedureName": "[log].[usp_log_pipeline_event]",
+                "storedProcedureParameters": {
+                  "details": {
+                    "value": {
+                      "value": "@string(item())",
+                      "type": "Expression"
+                    },
+                    "type": "String"
+                  },
+                  "error_message": {
+                    "value": null,
+                    "type": "String"
+                  },
+                  "layer": {
+                    "value": "gold",
+                    "type": "String"
+                  },
+                  "master_run_id": {
+                    "value": {
+                      "value": "@pipeline().parameters.master_run_id",
+                      "type": "Expression"
+                    },
+                    "type": "String"
+                  },
+                  "pipeline_name": {
+                    "value": {
+                      "value": "@pipeline().PipelineName",
+                      "type": "Expression"
+                    },
+                    "type": "String"
+                  },
+                  "row_count": {
+                    "value": {
+                      "value": "@item().rows",
+                      "type": "Expression"
+                    },
+                    "type": "Int64"
+                  },
+                  "source_system": {
+                    "value": "grid",
+                    "type": "String"
+                  },
+                  "status": {
+                    "value": "SUCCEEDED",
+                    "type": "String"
+                  },
+                  "target_table": {
+                    "value": {
+                      "value": "@item().target_table",
+                      "type": "Expression"
+                    },
+                    "type": "String"
+                  },
+                  "trigger_type": {
+                    "value": {
+                      "value": "@pipeline().TriggerType",
+                      "type": "Expression"
+                    },
+                    "type": "String"
+                  }
+                }
+              },
+              "linkedService": {
+                "name": "WH_CONTROL",
+                "properties": {
+                  "type": "DataWarehouse",
+                  "typeProperties": {
+                    "artifactId": "00f1f429-27bd-b241-4c83-93997e652867",
+                    "endpoint": "alrpmseqkhaerglxj7hvnejzp4-dwxxkvy6lleupauzo3sa4ky6by.datawarehouse.fabric.microsoft.com",
+                    "workspaceId": "00000000-0000-0000-0000-000000000000"
+                  },
+                  "annotations": []
+                }
+              },
+              "policy": {
+                "timeout": "0.12:00:00",
+                "retry": 2,
+                "retryIntervalInSeconds": 30,
+                "secureInput": false,
+                "secureOutput": false
+              },
+              "name": "Log pipeline events",
+              "dependsOn": []
+            }
+          ]
+        },
+        "name": "ForEach Gold table",
+        "dependsOn": [
+          {
+            "activity": "NB_SILVER_TO_GOLD",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      }
+    ],
+    "parameters": {
+      "pipeline_start_time": {
+        "type": "string"
+      },
+      "master_run_id": {
+        "type": "string"
+      }
+    }
+  }
+}

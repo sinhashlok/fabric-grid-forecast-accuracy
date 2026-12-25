@@ -283,7 +283,7 @@
               "type": "Expression"
             }
           },
-          "waitOnCompletion": true,
+          "waitOnCompletion": false,
           "workspaceId": "00000000-0000-0000-0000-000000000000",
           "pipelineId": "61c7a811-71a1-b583-4a9e-234f0d6b7ce4",
           "operationType": "InvokeFabricPipeline"
@@ -402,7 +402,7 @@
               "type": "Expression"
             }
           },
-          "waitOnCompletion": true,
+          "waitOnCompletion": false,
           "workspaceId": "00000000-0000-0000-0000-000000000000",
           "pipelineId": "61c7a811-71a1-b583-4a9e-234f0d6b7ce4",
           "operationType": "InvokeFabricPipeline"
@@ -577,7 +577,7 @@
               "type": "Expression"
             }
           },
-          "waitOnCompletion": true,
+          "waitOnCompletion": false,
           "workspaceId": "00000000-0000-0000-0000-000000000000",
           "pipelineId": "61c7a811-71a1-b583-4a9e-234f0d6b7ce4",
           "operationType": "InvokeFabricPipeline"
@@ -1283,6 +1283,7 @@
       "recipient_list": {
         "type": "String"
       }
-    }
+    },
+    "concurrency": 1
   }
 }
