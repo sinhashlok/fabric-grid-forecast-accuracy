@@ -67,6 +67,7 @@
 # | `Dimension checks failed` ... `population` | A weather city was added without a population | Add its population in Step 5, `tbl_dim_location` |
 # | `Fact checks failed` | A fact table was built, but is wrong. The message names the table and the problem | Don't use Gold until it is fixed. To go back to the last good version, see below |
 # | Warning `Unmapped` | EIA sent a fuel code we don't know. Not a failure | Add the code to the mapping in Step 5, `tbl_dim_fuel` |
+# | Warning `suspicious` (Step 12) | EIA published an impossible value. Not a failure: the hour is flagged and left out of accuracy | Nothing to fix. If a real value is flagged, raise the limit in Steps 8 and 10 |
 # | Warning `Weather ends` | Weather is more than a day behind demand. Not a failure | Check the weather pipeline. The missing hours have empty weather columns |
 # 
 # **3. Re-run. This is always safe.** Every table is replaced as a whole, so running twice gives the same result as running once.
@@ -639,7 +640,8 @@ log.info("Hour spine ready: %d rows", hour_spine.count())
 # 
 # - **Weather of a region** is the average of its cities, weighted by population. If a city has no value for an hour, the others share its weight.
 # - **Empty stays empty.** The weather forecast has no values from 2023-12-30 to 2024-01-19, and no humidity, wind or sun before that. Never read those as 0.
-# - **`is_complete`** marks the hours that count for accuracy: both demand and forecast are there, and demand is above 0.
+# - **`is_suspicious`** marks impossible values: demand or forecast is more than **3 times the region's median demand**. Example: SWPP on 2023-06-13 02:00 UTC has 3,621,097 MWh, about 113 times its median. The value stays as EIA published it.
+# - **`is_complete`** marks the hours that count for accuracy: both demand and forecast are there, demand is above 0, and the hour is not suspicious.
 
 # CELL ********************
 
@@ -655,6 +657,13 @@ log.info("Hour spine ready: %d rows", hour_spine.count())
 # MAGIC         MAX(CASE WHEN type_code = 'TI' THEN value END) AS interchange_mwh
 # MAGIC     FROM lh_silver.eia.tbl_region
 # MAGIC     GROUP BY respondent_code, period_utc
+# MAGIC ),
+# MAGIC -- The normal size of each region, to recognise impossible values
+# MAGIC medians AS (
+# MAGIC     SELECT respondent_code, percentile_approx(demand_mwh, 0.5) AS median_mwh
+# MAGIC     FROM demand
+# MAGIC     WHERE demand_mwh > 0
+# MAGIC     GROUP BY respondent_code
 # MAGIC ),
 # MAGIC -- Weighted average = SUM(value * weight) / SUM(weight of the cities that have a value)
 # MAGIC weather_actual AS (
@@ -704,7 +713,11 @@ log.info("Hour spine ready: %d rows", hour_spine.count())
 # MAGIC     d.interchange_mwh,                                       -- positive = net export
 # MAGIC     CAST(d.forecast_mwh - d.demand_mwh AS DECIMAL(18,2))      AS error_mwh,
 # MAGIC     CAST(ABS(d.forecast_mwh - d.demand_mwh) AS DECIMAL(18,2)) AS abs_error_mwh,
-# MAGIC     COALESCE(d.demand_mwh > 0 AND d.forecast_mwh IS NOT NULL, FALSE) AS is_complete,
+# MAGIC     COALESCE(d.demand_mwh > 3 * m.median_mwh, FALSE)
+# MAGIC         OR COALESCE(d.forecast_mwh > 3 * m.median_mwh, FALSE) AS is_suspicious,
+# MAGIC     COALESCE(d.demand_mwh > 0
+# MAGIC              AND d.demand_mwh   <= 3 * m.median_mwh
+# MAGIC              AND d.forecast_mwh <= 3 * m.median_mwh, FALSE)   AS is_complete,   -- FALSE when demand or forecast is empty
 # MAGIC     CAST(d.net_generation_mwh - d.interchange_mwh - d.demand_mwh AS DECIMAL(18,2)) AS balance_gap_mwh,
 # MAGIC     a.temperature_c,
 # MAGIC     a.humidity_pct,
@@ -719,6 +732,8 @@ log.info("Hour spine ready: %d rows", hour_spine.count())
 # MAGIC FROM v_hour_spine AS s
 # MAGIC LEFT JOIN demand AS d
 # MAGIC     ON d.respondent_code = s.region_code AND d.period_utc = s.period_utc
+# MAGIC LEFT JOIN medians AS m
+# MAGIC     ON m.respondent_code = s.region_code
 # MAGIC LEFT JOIN weather_actual AS a
 # MAGIC     ON a.region_code = s.region_code AND a.period_utc = s.period_utc
 # MAGIC LEFT JOIN weather_forecast AS f
@@ -739,26 +754,45 @@ log.info("Hour spine ready: %d rows", hour_spine.count())
 # 
 # - **`hours_in_day`** is how many hours the day **should** have: 24, or 23 and 25 on the days the clock changes. It comes from the time zone, not from counting rows. The newest local day is always unfinished, and counting rows would call it complete.
 # - **`is_complete_day`**: use only these days for peak accuracy. A day with missing hours may be missing its peak.
+# - **Suspicious hours are skipped**, so an impossible value never becomes the peak. `is_suspicious` marks a day with at least one such hour, and that day is never a complete day.
 # - If two hours have the same peak, the earliest one wins, so results never change between runs.
 
 # CELL ********************
 
 # MAGIC %%sql
 # MAGIC CREATE OR REPLACE TABLE lh_gold.grid.tbl_fact_peak_daily USING DELTA AS
-# MAGIC WITH ranked AS (
+# MAGIC WITH usable AS (
+# MAGIC     -- Empty the values of suspicious hours, so they cannot become the peak
+# MAGIC     SELECT
+# MAGIC         region_code,
+# MAGIC         date_key,
+# MAGIC         period_utc,
+# MAGIC         hour_ending_local,
+# MAGIC         is_suspicious,
+# MAGIC         is_complete,
+# MAGIC         CASE WHEN NOT is_suspicious THEN demand_mwh END   AS demand_mwh,
+# MAGIC         CASE WHEN NOT is_suspicious THEN forecast_mwh END AS forecast_mwh,
+# MAGIC         error_mwh,
+# MAGIC         abs_error_mwh,
+# MAGIC         temperature_c,
+# MAGIC         forecast_temperature_c
+# MAGIC     FROM lh_gold.grid.tbl_fact_demand_hourly
+# MAGIC ),
+# MAGIC ranked AS (
 # MAGIC     SELECT
 # MAGIC         *,
 # MAGIC         ROW_NUMBER() OVER (PARTITION BY region_code, date_key
 # MAGIC                            ORDER BY demand_mwh DESC NULLS LAST, hour_ending_local, period_utc)   AS demand_rank,
 # MAGIC         ROW_NUMBER() OVER (PARTITION BY region_code, date_key
 # MAGIC                            ORDER BY forecast_mwh DESC NULLS LAST, hour_ending_local, period_utc) AS forecast_rank
-# MAGIC     FROM lh_gold.grid.tbl_fact_demand_hourly
+# MAGIC     FROM usable
 # MAGIC ),
 # MAGIC daily AS (
 # MAGIC     SELECT
 # MAGIC         region_code,
 # MAGIC         date_key,
 # MAGIC         SUM(CASE WHEN is_complete THEN 1 ELSE 0 END) AS hours_complete,
+# MAGIC         MAX(CASE WHEN is_suspicious THEN 1 ELSE 0 END) AS has_suspicious_hour,
 # MAGIC         MAX(demand_mwh)   AS peak_demand_mwh,
 # MAGIC         MAX(CASE WHEN demand_rank = 1 AND demand_mwh IS NOT NULL THEN hour_ending_local END)     AS peak_hour_actual,
 # MAGIC         MAX(CASE WHEN demand_rank = 1 AND demand_mwh IS NOT NULL THEN forecast_mwh END)          AS forecast_at_actual_peak_mwh,
@@ -791,6 +825,7 @@ log.info("Hour spine ready: %d rows", hour_spine.count())
 # MAGIC     hours_in_day,
 # MAGIC     CAST(hours_complete AS INT)   AS hours_complete,
 # MAGIC     hours_complete = hours_in_day AS is_complete_day,
+# MAGIC     has_suspicious_hour = 1       AS is_suspicious,
 # MAGIC     peak_demand_mwh,
 # MAGIC     peak_hour_actual,
 # MAGIC     forecast_at_actual_peak_mwh,
@@ -824,11 +859,19 @@ log.info("Hour spine ready: %d rows", hour_spine.count())
 # One row per region, hour and fuel. It is a separate table because demand would otherwise repeat once per fuel, and a sum would be about 10 times too large.
 # 
 # A negative value is normal for storage: it is charging.
+# 
+# **`is_suspicious`**: one fuel alone is more than 3 times the region's median **demand**, which is impossible. It is not compared with the fuel's own median, because that is 0 for solar. Filter on `is_suspicious = FALSE` when you add up generation.
 
 # CELL ********************
 
 # MAGIC %%sql
 # MAGIC CREATE OR REPLACE TABLE lh_gold.grid.tbl_fact_generation_hourly USING DELTA AS
+# MAGIC WITH medians AS (
+# MAGIC     SELECT region_code, percentile_approx(demand_mwh, 0.5) AS median_mwh
+# MAGIC     FROM lh_gold.grid.tbl_fact_demand_hourly
+# MAGIC     WHERE demand_mwh > 0
+# MAGIC     GROUP BY region_code
+# MAGIC )
 # MAGIC SELECT
 # MAGIC     s.region_code,
 # MAGIC     s.period_utc,
@@ -836,10 +879,13 @@ log.info("Hour spine ready: %d rows", hour_spine.count())
 # MAGIC     s.period_local,
 # MAGIC     s.date_key,
 # MAGIC     s.hour_ending_local,
-# MAGIC     g.value AS generation_mwh
+# MAGIC     g.value AS generation_mwh,
+# MAGIC     COALESCE(ABS(g.value) > 3 * m.median_mwh, FALSE) AS is_suspicious
 # MAGIC FROM lh_silver.eia.tbl_fuel_type AS g
 # MAGIC INNER JOIN v_hour_spine AS s
 # MAGIC     ON s.region_code = g.respondent_code AND s.period_utc = g.period_utc
+# MAGIC LEFT JOIN medians AS m
+# MAGIC     ON m.region_code = g.respondent_code
 # MAGIC WHERE g.fuel_type_code <> 'SYS'
 
 # METADATA ********************
@@ -944,16 +990,11 @@ log.info("Fact checks passed")
 # 
 # Only writes to the log, never stops the run. Use it to see where EIA data has gaps, and whether a value looks impossible.
 # 
-# **Suspicious** means demand or forecast is more than 3 times the region's median, or demand is 0 or lower. One absurd value can distort a whole month's accuracy, so look at these before trusting the numbers.
+# **Suspicious** hours are the ones flagged in Steps 8 and 10. They don't count for accuracy. Demand of 0 or lower doesn't count either: it is a missing value that EIA published as 0.
 
 # CELL ********************
 
 quality = spark.sql(f"""
-    WITH medians AS (
-        SELECT region_code, percentile_approx(demand_mwh, 0.5) AS median_mwh
-        FROM {DEMAND}
-        GROUP BY region_code
-    )
     SELECT f.region_code,
            COUNT(*)                                       AS hours,
            COUNT(*) - COUNT(f.demand_mwh)                 AS no_demand,
@@ -961,11 +1002,8 @@ quality = spark.sql(f"""
            COUNT(*) - COUNT(f.net_generation_mwh)         AS no_generation,
            COUNT(*) - COUNT(f.interchange_mwh)            AS no_interchange,
            COUNT(*) - COUNT(f.temperature_c)              AS no_weather,
-           SUM(CASE WHEN f.demand_mwh > 3 * m.median_mwh
-                      OR f.forecast_mwh > 3 * m.median_mwh
-                      OR f.demand_mwh <= 0 THEN 1 ELSE 0 END) AS suspicious
+           SUM(CASE WHEN f.demand_mwh <= 0 THEN 1 ELSE 0 END) AS zero_demand
     FROM {DEMAND} AS f
-    INNER JOIN medians AS m ON m.region_code = f.region_code
     GROUP BY f.region_code
     ORDER BY f.region_code
 """).collect()
@@ -976,8 +1014,26 @@ for q in quality:
         "    %-5s %6d hours | no demand %d | no forecast %d | no generation %d | no interchange %d | no weather %d",
         q["region_code"], q["hours"], q["no_demand"], q["no_forecast"], q["no_generation"], q["no_interchange"], q["no_weather"],
     )
-    if q["suspicious"] > 0:
-        log.warning("    %s has %d suspicious hours", q["region_code"], q["suspicious"])
+    if q["zero_demand"] > 0:
+        log.info("    %-5s %d hours have demand of 0 or lower, left out of accuracy", q["region_code"], q["zero_demand"])
+
+suspicious = spark.sql(f"""
+    SELECT region_code, date_format(period_utc, 'yyyy-MM-dd HH:mm') AS period,
+           concat('demand ', COALESCE(CAST(demand_mwh AS STRING), 'empty'),
+                  ', forecast ', COALESCE(CAST(forecast_mwh AS STRING), 'empty')) AS what
+    FROM {DEMAND}
+    WHERE is_suspicious
+    UNION ALL
+    SELECT region_code, date_format(period_utc, 'yyyy-MM-dd HH:mm') AS period,
+           concat('fuel ', fuel_type_code, ' ', CAST(generation_mwh AS STRING)) AS what
+    FROM {GENERATION}
+    WHERE is_suspicious
+    ORDER BY region_code, period, what
+""").collect()
+
+log.info("Suspicious values: %d", len(suspicious))
+for x in suspicious[:20]:  # the first 20 are enough to see what is going on
+    log.warning("    %-5s %s UTC: suspicious %s", x["region_code"], x["period"], x["what"])
 
 log.info("Months with the most incomplete hours:")
 for m in spark.sql(f"""
