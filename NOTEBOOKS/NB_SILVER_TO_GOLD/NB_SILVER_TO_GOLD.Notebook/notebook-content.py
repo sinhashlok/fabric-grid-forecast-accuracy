@@ -14,6 +14,9 @@
 # META       "known_lakehouses": [
 # META         {
 # META           "id": "6bff9caa-2697-41f8-bb46-dddf9bb7ea3a"
+# META         },
+# META         {
+# META           "id": "3756f83c-dae4-4f25-be5c-63aa91dfd4ef"
 # META         }
 # META       ]
 # META     }
@@ -73,6 +76,7 @@
 # DESCRIBE HISTORY lh_gold.grid.tbl_fact_demand_hourly
 # RESTORE TABLE lh_gold.grid.tbl_fact_demand_hourly TO VERSION AS OF 12
 # ```
+
 
 # MARKDOWN ********************
 
@@ -591,34 +595,39 @@ log.info("Dimension checks passed")
 
 # CELL ********************
 
-# MAGIC %%sql
-# MAGIC CREATE OR REPLACE TEMPORARY VIEW v_hour_spine AS
-# MAGIC WITH all_periods AS (
-# MAGIC     SELECT period_utc FROM lh_silver.eia.tbl_region
-# MAGIC     UNION ALL
-# MAGIC     SELECT period_utc FROM lh_silver.eia.tbl_fuel_type
-# MAGIC ),
-# MAGIC data_range AS (
-# MAGIC     SELECT MIN(period_utc) AS first_period, MAX(period_utc) AS last_period
-# MAGIC     FROM all_periods
-# MAGIC ),
-# MAGIC hours AS (
-# MAGIC     SELECT explode(sequence(first_period, last_period, INTERVAL 1 HOUR)) AS period_utc
-# MAGIC     FROM data_range
-# MAGIC )
-# MAGIC SELECT
-# MAGIC     r.region_code,
-# MAGIC     h.period_utc,
-# MAGIC     from_utc_timestamp(h.period_utc, r.time_zone)                                 AS period_local,
-# MAGIC     to_date(from_utc_timestamp(h.period_utc - INTERVAL 1 HOUR, r.time_zone))      AS date_key,
-# MAGIC     hour(from_utc_timestamp(h.period_utc - INTERVAL 1 HOUR, r.time_zone)) + 1     AS hour_ending_local
-# MAGIC FROM hours AS h
-# MAGIC CROSS JOIN lh_gold.grid.tbl_dim_region AS r
+hour_spine = spark.sql("""
+    WITH all_periods AS (
+        SELECT period_utc FROM lh_silver.eia.tbl_region
+        UNION ALL
+        SELECT period_utc FROM lh_silver.eia.tbl_fuel_type
+    ),
+    data_range AS (
+        SELECT MIN(period_utc) AS first_period, MAX(period_utc) AS last_period
+        FROM all_periods
+    ),
+    hours AS (
+        SELECT explode(sequence(first_period, last_period, INTERVAL 1 HOUR)) AS period_utc
+        FROM data_range
+    )
+    SELECT
+        r.region_code,
+        h.period_utc,
+        from_utc_timestamp(h.period_utc, r.time_zone)                             AS period_local,
+        to_date(from_utc_timestamp(h.period_utc - INTERVAL 1 HOUR, r.time_zone))  AS date_key,
+        hour(from_utc_timestamp(h.period_utc - INTERVAL 1 HOUR, r.time_zone)) + 1 AS hour_ending_local
+    FROM hours AS h
+    CROSS JOIN lh_gold.grid.tbl_dim_region AS r
+""")
+
+# Create the view from the result, not with CREATE VIEW in SQL:
+# a SQL view is saved as text, and Spark can't find lh_silver.eia.* when it reads that text again
+hour_spine.createOrReplaceTempView("v_hour_spine")
+log.info("Hour spine ready: %d rows", hour_spine.count())
 
 # METADATA ********************
 
 # META {
-# META   "language": "sparksql",
+# META   "language": "python",
 # META   "language_group": "synapse_pyspark"
 # META }
 
